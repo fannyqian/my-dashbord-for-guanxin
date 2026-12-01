@@ -205,6 +205,260 @@ function rebuildRefund(td,ref,done,type){
   td.className="num"; td.innerHTML=red?'<span'+attr+' style="color:#dc2626;font-weight:700">'+str+'</span>':'<span'+attr+'>'+str+'</span>';
 }
 function refreshAll(){var row=document.querySelector('#monthly-role-body tr.subtotal'),c=row&&row.querySelectorAll('td');if(!c||c.length<12)return;var cards=document.querySelectorAll('.kpi-card'),target=parseNum(c[1]),done=parseNum(c[2]),net=parseNum(c[11]),rem=Math.max(0,31-Number((window._M||{}).cutoff_day||0));if(cards[0])writeNum(cards[0].querySelector('.value .gx-num')||cards[0].querySelector('.value'),target);if(cards[1])writeNum(cards[1].querySelector('.value .gx-num')||cards[1].querySelector('.value'),done);if(cards[2])writeNum(cards[2].querySelector('.value .gx-num')||cards[2].querySelector('.value'),net);if(cards[3]){writeNum(cards[3].querySelector('.value .gx-num')||cards[3].querySelector('.value'),rem?(target-done)/rem:0);var sub=cards[3].querySelector('.sub');if(sub)sub.textContent='剩余 '+fmtNum(target-done)+' ÷ '+rem+'天';}}
+function buildRanking(M, pd, fromDay, toDay, isOnline, skipLocked, trioGroup, limit, role) {
+  limit = limit || 10;
+  var personDone = {};
+  Object.keys(pd).forEach(function(name) {
+    var info = pd[name];
+    var org = info._org || '';
+    var g = M.org_to_group[org] || M.store_to_group[org] || '';
+    // 始终按角色过滤
+    if(isOnline && M.store_to_group[org]) return;
+    if(!isOnline && !M.store_to_group[org]) return;
+    if(false) return;
+    if(role === '班主任' && g !== '班主任') return;
+    // 三组拆分过滤
+    if(trioGroup) {
+      var store = M.store_to_group[org] || '';
+      if(M.store_to_trio[store] !== trioGroup) return;
+    }
+    var done = 0;
+    for(var d=fromDay; d<=toDay; d++) { done += (info[String(d)] || 0); }
+    if(done <= 0) return;
+    personDone[name] = {name: name, group: g, done: done, target: 0};
+  });
+  // 目标匹配（仅业绩排名）
+  if(!skipLocked) {
+    if(isOnline) {
+      Object.keys(M.online_person_target || {}).forEach(function(k) {
+        var n = k.split('|')[1];
+        if(personDone[n]) personDone[n].target = M.online_person_target[k];
+      });
+    } else {
+      (M.cm_list || []).forEach(function(cm) {
+        if(personDone[cm.name]) personDone[cm.name].target = cm.target;
+      });
+    }
+  }
+  var data = Object.values(personDone).filter(function(d){ return d.done > 0; });
+  data.sort(function(a,b){ return b.done - a.done; });
+  return data.slice(0, limit);
+}
+
+function renderRankList(data, crowns, colors) {
+  var h = '';
+  data.forEach(function(p, i) {
+    var rank = i<3 ? '<span style="font-size:22px">'+crowns[i]+'</span>' : '<span style="width:28px;text-align:center;color:#94a3b8;font-weight:700">'+(i+1)+'</span>';
+    var bg = i<3 ? colors[i] : '#fff';
+    var rate = p.target>0 ? (p.done/p.target*100).toFixed(1)+'%' : '—';
+    h += '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:'+bg+';border-radius:10px;border:1px solid #e2e8f0">'+
+      '<div style="width:32px;text-align:center">'+rank+'</div>'+
+      '<div style="flex:1"><div style="font-weight:700;font-size:14px">'+p.name+'</div><div style="font-size:11px;color:#64748b">'+p.group+'</div></div>'+
+      '<div style="text-align:right"><div style="font-weight:700;font-size:16px;color:#1e293b">'+fmtNum(p.done)+'</div><div style="font-size:11px;color:#64748b">目标 '+fmtNum(p.target)+' | 完成率 '+rate+'</div></div>'+
+    '</div>';
+  });
+  if(data.length === 0) h += '<div style="text-align:center;padding:20px;color:#94a3b8">该时间段暂无数据</div>';
+  return h;
+}
+
+function showTop10(tabId, fromDay, toDay) {
+  fromDay = fromDay || 1; toDay = toDay || Math.round((window._M.time_progress || 0) * 30) || 30;
+  var tab = document.getElementById('tab-'+tabId);
+  if(!tab) return;
+  var title = tabId === 'online_person' ? '线上业绩排名' : '线下个案 TOP50';
+  var isOnline = tabId === 'online_person';
+  var M = window._M;
+  var crowns = ['🥇','🥈','🥉'];
+  var colors = ['#fef3c7','#f1f5f9','#ffedd5'];
+
+  var top10 = buildRanking(M, M.person_daily || {}, fromDay, toDay, isOnline);
+  var html = '<div id="top10-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);z-index:9999;display:flex;align-items:center;justify-content:center" onclick="if(event.target===this)closeTop10()">'+
+    '<div style="background:#fff;border-radius:16px;padding:24px;width:'+(isOnline?'min(95vw,1100px)':'min(95vw,1400px)')+';max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">'+
+    '<h2 style="margin:0;font-size:20px">🏆 '+title+'</h2>'+
+    '<button onclick="closeTop10()" style="border:none;background:none;font-size:22px;cursor:pointer;color:#94a3b8">&times;</button>'+
+    '</div>'+
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:10px 14px;background:#f8fafc;border-radius:10px;font-size:13px">'+
+    '<span style="color:#64748b;font-weight:600">📅 11月</span>'+
+    '<input id="top10-from" type="number" min="1" max="31" value="'+fromDay+'" style="width:50px;padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;text-align:center;font-size:13px">'+
+    '<span style="color:#64748b">日 —</span>'+
+    '<input id="top10-to" type="number" min="1" max="31" value="'+toDay+'" style="width:50px;padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;text-align:center;font-size:13px">'+
+    '<span style="color:#64748b">日</span>'+
+    '<button id="top10-filter-btn" style="padding:4px 12px;background:#1e293b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">筛选</button>'+
+    '</div>';
+
+  if(!isOnline) {
+    var top50 = buildRanking(M, M.person_daily || {}, fromDay, toDay, isOnline, false, null, 50);
+    var top10Jq = buildRanking(M, M.person_daily_junqun || {}, fromDay, toDay, isOnline, true);
+    html += '<div style="display:flex;gap:10px">'+
+      '<div style="flex:3;min-width:0"><h3 style="font-size:13px;color:#6366f1;margin:0 0 6px">🏥 线下个案 TOP50 <span style="font-size:11px;color:#94a3b8">全部11家门店</span></h3><div style="display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow-y:auto">'+renderRankList(top50, crowns, colors)+'</div></div>'+
+      '<div style="flex:1;min-width:0"><h3 style="font-size:13px;color:#64748b;margin:0 0 6px">🧬 菌群业绩排名</h3><div style="display:flex;flex-direction:column;gap:4px">'+renderRankList(top10Jq, crowns, colors)+'</div></div>'+
+      '</div>';
+  } else {
+    var sellerTop = buildRanking(M, M.person_daily || {}, fromDay, toDay, true, false, null, 50, '销售');
+    var advisorTop = buildRanking(M, M.person_daily || {}, fromDay, toDay, true, false, null, 50, '班主任');
+    html += '<div style="display:flex;gap:10px">'+
+      '<div style="flex:1;min-width:0"><h3 style="font-size:13px;color:#6366f1;margin:0 0 6px">📈 销售 TOP50</h3><div style="display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow-y:auto">'+renderRankList(sellerTop, crowns, colors)+'</div></div>'+
+      '<div style="flex:1;min-width:0"><h3 style="font-size:13px;color:#8b5cf6;margin:0 0 6px">📚 班主任 TOP50</h3><div style="display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow-y:auto">'+renderRankList(advisorTop, crowns, colors)+'</div></div>'+
+      '</div>';
+  }
+
+  html += '</div></div>';
+  var old = document.getElementById('top10-overlay');
+  if(old) old.remove();
+  document.body.insertAdjacentHTML('beforeend', html);
+  setTimeout(function() {
+    var btn = document.getElementById('top10-filter-btn');
+    if(btn) btn.onclick = function() { applyTop10Filter(tabId); };
+  }, 50);
+}
+function applyTop10Filter(tabId) {
+  var f = parseInt(document.getElementById('top10-from').value) || 1;
+  var t = parseInt(document.getElementById('top10-to').value) || 10;
+  closeTop10();
+  showTop10(tabId, f, t);
+}
+function closeTop10() {
+  var overlay = document.getElementById('top10-overlay');
+  if(overlay) overlay.remove();
+}
+
+// ====== 快照 ======
+function snapshot() {
+  // 保存并隐藏按钮栏和工具栏
+  var hiddenEls = document.querySelectorAll('.top-btns, .tab-toolbar');
+  var saved = [];
+  hiddenEls.forEach(function(el){ saved.push(el.style.display); el.style.display = 'none'; });
+  // 展开按角色和按分组两个tab
+  var role = document.querySelector('#tab-role');
+  var group = document.querySelector('#tab-group');
+  var tabs = document.querySelectorAll('.tab-content');
+  tabs.forEach(function(t){ t.style.display = 'none'; });
+  if (role) role.style.display = 'block';
+  if (group) group.style.display = 'block';
+
+  var target = document.querySelector('.container');
+  html2canvas(target, {
+    scale: 3,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false
+  }).then(function(canvas) {
+    // 恢复
+    hiddenEls.forEach(function(el, i){ el.style.display = saved[i]; });
+    if (role) role.style.display = '';
+    if (group) group.style.display = '';
+    canvas.toBlob(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '南区11月目标快照_' + new Date().toISOString().slice(0,10) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  }).catch(function(err) {
+    hiddenEls.forEach(function(el, i){ el.style.display = saved[i]; });
+    if (role) role.style.display = '';
+    if (group) group.style.display = '';
+    alert('截图失败: ' + err.message);
+  });
+}
+
+// ====== 导出底表 (订单维度) ======
+function exportBaseTable() {
+  var raw = window._rawOrders;
+  if(raw && raw.length > 0) {
+    // Export from imported raw data
+    var ws = XLSX.utils.json_to_sheet(raw);
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '底表');
+    XLSX.writeFile(wb, '11月收入-青少年体验课订单明细.xlsx');
+  } else {
+    // No raw data imported yet - download the original file
+    var a = document.createElement('a');
+    a.href = '11月收入-青少年体验课订单明细.xlsx';
+    a.download = '11月收入-青少年体验课订单明细.xlsx';
+    a.click();
+  }
+}
+
+// ====== 导出总表（fetch + blob 避免中文文件名编码问题）======
+function downloadTotalTable(btn) {
+  var url = '导出_总表_11月.xlsx';
+  btn.textContent = '⏳ 下载中…';
+  btn.style.opacity = '0.7';
+  fetch(url)
+    .then(function(r) {
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.blob();
+    })
+    .then(function(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '南区11月总表_截止'+new Date().toISOString().slice(0,10)+'.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      btn.textContent = '📊 导出总表';
+      btn.style.opacity = '1';
+    })
+    .catch(function(err) {
+      // 回退: 直接打开链接
+      window.open(url, '_blank');
+      btn.textContent = '📊 导出总表';
+      btn.style.opacity = '1';
+    });
+}
+
+// ====== 导出退费表（各组退费额/产品TOP3/原因TOP3，含线上/线下/总计）======
+function downloadRefundTable() {
+  if(typeof XLSX==='undefined'){ alert('Excel 库未加载'); return; }
+  var rows = (window._M && window._M.refund_export) || [];
+  if(!rows.length){ alert('暂无退费数据'); return; }
+  var ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:10},{wch:12},{wch:6},{wch:60},{wch:60}];
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '各组退费');
+  XLSX.writeFile(wb, '南区11月各组退费表.xlsx');
+}
+
+// ====== 生成报告（前端即时，从 _M 出多 sheet Excel） ======
+function handleImportSelect(sel) {
+  var v = sel.value;
+  if (v === 'base') document.getElementById('fileBase').click();
+  else if (v === 'kbj') document.getElementById('fileKbj').click();
+  else if (v === 'refund') document.getElementById('fileRefund').click();
+  sel.value = '';
+}
+function handleReportSelect(sel) {
+  var v = sel.value;
+  if (v) generateReport(v);
+  sel.value = '';
+}
+var _YIJIE = ['观行组','观懋组','初心组'];
+var _ERJIE = ['观鼎组'];
+var _ROLES = ['一阶','二阶','门店','观澜组'];
+var _ONLINE = _YIJIE.concat(_ERJIE,['观澜组']);
+var _OFFLINE = ['普陀','昆明','成都','广州','深圳','珠海','福州','杭州','南京','武汉','徐汇'];
+var _ALL = _ONLINE.concat(_OFFLINE);
+var _DEAN = {'普陀':'杨宇航','徐汇':'陈妍君','昆明':'陈丽竹','南京':'仲崇金','广州':'张文君','成都':'蒲柏霖','杭州':'倪杰','武汉':'刘小荣','深圳':'文增石','珠海':'待招','福州':'林杰'};
+function _fmtW(n){ n=Number(n)||0; if(Math.abs(n)>=1e8)return (n/1e8).toFixed(1)+'亿'; if(Math.abs(n)>=1e4)return (n/1e4).toFixed(1)+'万'; return n.toLocaleString('zh-CN',{maximumFractionDigits:1}); }
+function _pct(x){ return (x==null||!isFinite(x))?'':(x*100).toFixed(1)+'%'; }
+function _chg(v){ return (v==null||!isFinite(v)||Number(v)===0)?'—':((v>=0?'+':'')+(v*100).toFixed(1)+'%'); }
+function _moneyYuan(v){ return Number(v)||0; }
+function _sd(a,b){ return b?a/b:0; }
+function _grpRole(g){ if(g==='观澜组')return '观澜组'; return (_YIJIE.indexOf(g)>=0?'一阶':(_ERJIE.indexOf(g)>=0?'二阶':'门店')); }
+function _sumRange(obj,s,e){ var t=0; if(!obj)return t; for(var d=s;d<=e;d++){ var v=obj[String(d)]; if(v!=null)t+=Number(v); } return t; }
+function _latestCompleteWeek(){
+  var wd=_M.week_defs||[]; var maxDay=0;
+  var gd=_M.group_daily||{};
+  for(var g in gd)for(var d in gd[g]){ var n=parseInt(d); if(n>maxDay)maxDay=n; }
+  for(var i=wd.length-1;i>=0;i--){ if(wd[i][2]<maxDay) return wd[i]; }
+  return wd[wd.length-1]||['W1',1,2];
+}
 function generateReport(type){
   if(typeof XLSX==='undefined'){ alert('Excel 库未加载'); return; }
   refreshAll();
