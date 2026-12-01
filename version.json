@@ -1,11 +1,11 @@
 {
-  "version": "20261201120000",
+  "version": "20261201130000",
   "snapshot": "20261130",
   "cutoff_day": 30,
   "modules": {
     "performance": "11-29",
     "refund": "11-29",
-    "phone": "11-29",
+    "phone": "11-30",
     "funnel_19": "11-28",
     "funnel_398": "11-30",
     "funnel_4980": "11-21",
