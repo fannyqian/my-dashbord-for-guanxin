@@ -1,1 +1,5 @@
-{"version": "20261130130000", "snapshot": "20261129", "cutoff_day": 29}
+{
+  "version": "20261201113000",
+  "snapshot": "20261130",
+  "cutoff_day": 30
+}
