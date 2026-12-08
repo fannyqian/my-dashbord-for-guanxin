@@ -231,6 +231,25 @@ function phoneCells(members, from, to, partial=false){
     ? `<span title="该来源覆盖 ${a.count}/${members.length} 名名册人员">${fmt(a.vals[0])}*</span>` : fmt(a?.vals[0]);
   return [fmt(both?(c[0]+w[0])/(to-from+1):null),fmt(both?c[1]+w[1]:null),fmt(both?c[2]+w[2]:null),sourceCell(cloud),sourceCell(wechat)];
 }
+function storePhoneCells(members, from, to, excluded=[]){
+  if (!_M.meta.phone_days?.length || !members.length || to<from) return Array(5).fill(fmt(null));
+  const aggregate=source=>{
+    const lists=members.map(c=>c.phone?.[source]?.slice(from-1,to)).filter(a=>a?.length===to-from+1);
+    if (!lists.length) return null;
+    return {count:lists.length, vals:[0,1,2].map(i=>lists.reduce((n,days)=>n+days.reduce((m,d)=>m+d[i],0),0))};
+  };
+  const cloud=aggregate('cloud'), wechat=aggregate('wechat');
+  if (!cloud && !wechat) return Array(5).fill(fmt(null));
+  const coverage=a=>`${a?.count ?? 0}/${members.length}`;
+  const scope=excluded.length?`；不含无电话名册的组织：${excluded.join('、')}`:'';
+  const cell=(n, incomplete, title)=>n==null || !incomplete ? fmt(n) : `<span title="${esc(title)}">${fmt(n)}*</span>`;
+  const incomplete=cloud?.count!==members.length || wechat?.count!==members.length || excluded.length>0;
+  const title=`仅统计已匹配通话；云客匹配 ${coverage(cloud)} 人，企微匹配 ${coverage(wechat)} 人${scope}`;
+  const combined=i=>(cloud?.vals[i] ?? 0)+(wechat?.vals[i] ?? 0);
+  const sourceCell=(a,label)=>cell(a?.vals[0],a?.count!==members.length || excluded.length>0,`仅统计已匹配通话；${label}匹配 ${coverage(a)} 人${scope}`);
+  return [cell(combined(0)/(to-from+1),incomplete,title),cell(combined(1),incomplete,title),cell(combined(2),incomplete,title),sourceCell(cloud,'云客'),sourceCell(wechat,'企微')];
+}
+const phoneCoverageNote = () => _M.meta.phone_days?.length ? note('电话列 * 表示仅统计已匹配通话，覆盖不完整；悬停可查看匹配人数。— 表示无可核验数据，不等于 0。') : '';
 function storeProgress(rows){
   const weekly=viewMode==='week', i=weekIndex;
   const headers=weekly?['组织','周净流水目标','周净流水','完成率']:['组织','目标流水','完成流水','流水完成率','净流水环比','本月退费','退费率','退费环比','净流水','收入','收入环比','上月同期净流水','新客净流水','老客净流水','昨日业绩','通话数/日','≥90S','≥20分钟','云客','企业微信'];
@@ -249,7 +268,7 @@ function storeProgress(rows){
     };
     const optional = key => part.length && part.every(r=>r.actual[key]!=null)?money(add(part,key)):missing;
     const prev=key=>part.length && part.every(r=>r.previous?.[key]!=null)?sum(part.map(r=>r.previous),key):null;
-    const cells=weekly?[targetYuan(wt),money(wn),bar(wn,wt,pace)]:[targetYuan(sum(part,'base')),money(flow),bar(flow,sum(part,'base')),change(net,prev('net')),money(refund),pct(flow>0?refund/flow:null),change(refund,prev('refund')),money(net),optional('income'),change(flow,prev('flow')),money(prev('net')),segment('新客'),segment('老客'),optional('last_day_flow'),...phoneCells(_M.cm.filter(c=>parts.has(c.phone_store)),1,_M.meta.phone_days?.length || 0,true).map((v,j)=>cls==='grand' && part.some(s=>!_M.cm.some(c=>c.phone_store===s.store)) ? (j<3 ? fmt(null) : v===' <span class="dim">—</span>'.trim() || v.endsWith('</span>') ? v : `<span title="不含无可核验电话名册的组织">${v}*</span>`) : v)];
+    const cells=weekly?[targetYuan(wt),money(wn),bar(wn,wt,pace)]:[targetYuan(sum(part,'base')),money(flow),bar(flow,sum(part,'base')),change(net,prev('net')),money(refund),pct(flow>0?refund/flow:null),change(refund,prev('refund')),money(net),optional('income'),change(flow,prev('flow')),money(prev('net')),segment('新客'),segment('老客'),optional('last_day_flow'),...storePhoneCells(_M.cm.filter(c=>parts.has(c.phone_store)),1,_M.meta.phone_days?.length || 0,part.filter(s=>!_M.cm.some(c=>c.phone_store===s.store)).map(s=>s.store))];
     return `<tr class="${cls}"><td>${esc(name)}</td>${cells.map(v=>`<td class="num">${v}</td>`).join('')}</tr>`;
   };
   const stores=rows.filter(r=>r.store!=='观澜'), camp=rows.filter(r=>r.store==='观澜');
@@ -338,7 +357,7 @@ MODULES.overview = {
     const rows = camp ? _M.stores : _M.stores.filter(s => s.region !== '营地150');
     const detail=section('各组织日流水趋势',dailyFlowCharts(rows));
     dailyCharts.splice(0).forEach(chart=>chart.destroy());
-    el.innerHTML = (_M.totals ? section(viewMode==='week'?'周度业绩':'月度业绩',storeProgress(rows)) : '') + detail;
+    el.innerHTML = (_M.totals ? section(viewMode==='week'?'周度业绩':'月度业绩',(viewMode==='month'?phoneCoverageNote():'')+storeProgress(rows)) : '') + detail;
     mountDailyFlowCharts(el, rows);
   }
 };
