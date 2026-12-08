@@ -252,7 +252,7 @@ function storePhoneCells(members, from, to, excluded=[]){
 const phoneCoverageNote = () => _M.meta.phone_days?.length ? note('电话列 * 表示仅统计已匹配通话，覆盖不完整；悬停可查看匹配人数。— 表示无可核验数据，不等于 0。') : '';
 function storeProgress(rows){
   const weekly=viewMode==='week', i=weekIndex;
-  const headers=weekly?['组织','周净流水目标','周净流水','完成率']:['组织','目标流水','完成流水','流水完成率','净流水环比','本月退费','退费率','退费环比','净流水','收入','收入环比','上月同期净流水','新客净流水','老客净流水','昨日业绩','通话数/日','≥90S','≥20分钟','云客','企业微信'];
+  const headers=weekly?['组织','周净流水目标','周净流水','完成率']:['组织','流水冲刺标','完成流水','流水完成率','净流水环比','本月退费','退费率','退费环比','净流水','收入','收入环比','上月同期净流水','新客净流水','老客净流水','昨日业绩','通话数/日','≥90S','≥20分钟','云客','企业微信'];
   const weekBounds=_M.meta.week_labels[i].match(/(\d+)[–-](\d+)/);
   const pace=weekBounds?Math.max(0,Math.min(1,(cutoffDay()-Number(weekBounds[1])+1)/(Number(weekBounds[2])-Number(weekBounds[1])+1))):1;
   const add=(part,key)=>part.reduce((v,r)=>v+(r.actual[key]||0),0);
@@ -268,7 +268,7 @@ function storeProgress(rows){
     };
     const optional = key => part.length && part.every(r=>r.actual[key]!=null)?money(add(part,key)):missing;
     const prev=key=>part.length && part.every(r=>r.previous?.[key]!=null)?sum(part.map(r=>r.previous),key):null;
-    const cells=weekly?[targetYuan(wt),money(wn),bar(wn,wt,pace)]:[targetYuan(sum(part,'base')),money(flow),bar(flow,sum(part,'base')),change(net,prev('net')),money(refund),pct(flow>0?refund/flow:null),change(refund,prev('refund')),money(net),optional('income'),change(flow,prev('flow')),money(prev('net')),segment('新客'),segment('老客'),optional('last_day_flow'),...storePhoneCells(_M.cm.filter(c=>parts.has(c.phone_store)),1,_M.meta.phone_days?.length || 0,part.filter(s=>!_M.cm.some(c=>c.phone_store===s.store)).map(s=>s.store))];
+    const cells=weekly?[targetYuan(wt),money(wn),bar(wn,wt,pace)]:[targetYuan(sum(part,'sprint')),money(flow),bar(flow,sum(part,'sprint')),change(net,prev('net')),money(refund),pct(flow>0?refund/flow:null),change(refund,prev('refund')),money(net),optional('income'),change(flow,prev('flow')),money(prev('net')),segment('新客'),segment('老客'),optional('last_day_flow'),...storePhoneCells(_M.cm.filter(c=>parts.has(c.phone_store)),1,_M.meta.phone_days?.length || 0,part.filter(s=>!_M.cm.some(c=>c.phone_store===s.store)).map(s=>s.store))];
     return `<tr class="${cls}"><td>${esc(name)}</td>${cells.map(v=>`<td class="num">${v}</td>`).join('')}</tr>`;
   };
   const stores=rows.filter(r=>r.store!=='观澜'), camp=rows.filter(r=>r.store==='观澜');
@@ -282,13 +282,13 @@ function renderKpis(){
   const st = camp ? _M.stores : _M.stores.filter(s => s.region !== '营地150');
   const wan = n => n == null ? fmt(null) : `${fmt(n)} W`;
   const actualWan = n => wan(n == null ? null : n / 1000000);
-  const flowTarget = sum(st,'base'), netTarget = sum(st,'base_net');
+  const flowTarget = sum(st,'sprint'), netTarget = sum(st,'sprint_net');
   const flow = _M.totals?.flow, net = _M.totals?.net;
   const remainDays = 31 - cutoffDay();
   const gap = flow == null || !flowTarget ? null : Math.max(0,flowTarget - flow / 1000000);
   const comparison = (now,previous) => `上月同期 ${actualWan(previous)} · 环比 ${change(now,previous)}`;
   const kpis = [
-    ['📌 月总目标',wan(flowTarget),`净流水目标 ${wan(netTarget)}`],
+    ['📌 月流水冲刺标',wan(flowTarget),`净流水冲刺标 ${wan(netTarget)}`],
     ['📈 累计流水',actualWan(flow),comparison(flow,_M.previous?.flow),bar(flow,flowTarget)],
     ['✅ 累计净流水',actualWan(net),comparison(net,_M.previous?.net),bar(net,netTarget)],
     ['🎯 日均冲刺',wan(gap == null || !(remainDays > 0) ? null : gap / remainDays),
