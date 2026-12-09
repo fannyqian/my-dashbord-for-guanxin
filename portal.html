@@ -1,39 +1,79 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>观心看板门户</title>
+<title>看板中心 · 观心</title>
 <style>
+:root{color-scheme:light;--ink:#162843;--muted:#516179;--line:#dbe3ed;--accent:#275bc3}
 *{box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f1f5f9;color:#1e293b;margin:0;padding:24px 16px}
-main{max-width:880px;margin:0 auto}
-h1{font-size:24px;margin:0 0 6px}
-.subtitle{color:#475569;margin:0 0 20px;font-size:14px}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{display:block;background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 1px 3px rgba(15,23,42,.08);text-decoration:none;color:inherit}
-.card:hover{box-shadow:0 4px 16px rgba(15,23,42,.12)}
-.card:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
-.card h2{font-size:17px;margin:10px 0 0}
-.badge{display:inline-block;border-radius:8px;padding:3px 9px;font-size:12px;font-weight:700;background:#ecfdf5;color:#065f46}
-.badge.archive{background:#f1f5f9;color:#475569}
-@media(max-width:600px){.cards{grid-template-columns:1fr}}
+body{margin:0;background:#f1f5fa;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 28px 44px}
+h1,h2,h3,p{margin:0}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:36px 40px 44px;border-radius:24px;background:linear-gradient(115deg,#132747 0%,#1d3c70 66%,#235978 100%);color:#fff}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.hero::before{inset:0;background:radial-gradient(circle at 82% 20%,#8eece741 1px,transparent 1.6px) 0 0/18px 18px;mask-image:linear-gradient(90deg,transparent 46%,#000)}
+.hero::after{width:400px;height:400px;right:-42px;top:-170px;border:1px solid #b6dff466;border-radius:50%;box-shadow:0 0 0 28px #b6dff412,0 0 0 56px #b6dff410,0 0 0 84px #b6dff40d}
+.brand{display:flex;align-items:center;gap:10px;color:#d9e6fd;font-size:13px;font-weight:650;letter-spacing:.12em}
+.brand-icon,.icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#e7efff;color:#2455b3}
+.brand-icon{width:31px;height:31px;border:1px solid #e1edff44;background:#ffffff1a;color:#fff;border-radius:9px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.2;letter-spacing:-.035em;margin-top:20px}
+.hero p{color:#d9e6fd;margin-top:12px}
+section{margin-top:30px}
+h2{font-size:17px;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;text-decoration:none;color:inherit;box-shadow:0 4px 12px #16284308;transition:box-shadow .18s,border-color .18s,transform .18s}
+.card.current{background:linear-gradient(160deg,#fff 50%,#eaf1ff);border-color:#c7d8f7}
+.card:hover{transform:translateY(-2px);border-color:#7f9cdf;box-shadow:0 9px 25px #253e6e17}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px}
+.archive .icon{background:#edf1f6;color:#4a607d}
+.badge{display:inline-block;border-radius:30px;padding:3px 10px;background:#edf1f6;color:#43566f;font-size:12px;font-weight:650;white-space:nowrap}
+.current .badge{background:#dff4eb;color:#175e49}
+.card h3{margin-top:16px;font-size:clamp(18px,3vw,23px);line-height:1.35}
+.card p{margin:8px 0 16px;color:var(--muted);font-size:14px}
+.action{display:inline-flex;align-items:center;gap:7px;margin-top:auto;font-weight:700;font-size:14px;color:#204fa8}
+.action svg{width:16px;height:16px}
+.pending{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:0}
+.pending li{display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px dashed #aebdd0;border-radius:12px;padding:9px 12px;color:#44546d;font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:12px;color:var(--muted);font-size:13px}
+@media(max-width:650px){main{padding:16px 14px 28px}.hero{padding:26px 20px 32px;border-radius:18px}.hero::after{right:-240px}.cards{grid-template-columns:1fr}.card{padding:16px 18px}section{margin-top:22px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 </style>
 </head>
 <body>
 <main>
-  <h1>观心看板门户</h1>
-  <p class="subtitle">南区看板统一入口</p>
-  <nav class="cards" aria-label="南区看板">
-    <a class="card" href="./december-2026/">
-      <span class="badge">当前</span>
-      <h2>12 月南区门店看板</h2>
-    </a>
-    <a class="card" href="./">
-      <span class="badge archive">归档</span>
-      <h2>11 月南区全盘看板</h2>
-    </a>
-  </nav>
+  <header class="hero">
+    <div class="brand"><span class="brand-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15v-4m6 4V6m6 9V9"/></svg></span>观心 · 南区</div>
+    <h1>业绩看板中心</h1>
+    <p>查看本月南区门店业绩，或回顾南区全盘历史。</p>
+  </header>
+  <section aria-labelledby="dashboards">
+    <h2 id="dashboards">南区看板</h2>
+    <div class="cards">
+      <a class="card current" href="./december-2026/">
+        <div class="card-top"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg></span><span class="badge">当前月份</span></div>
+        <h3>12 月南区门店看板</h3>
+        <p>按 12 月门店口径查看目标进度与业绩。</p>
+        <span class="action">打开 12 月看板 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+      </a>
+      <a class="card archive" href="./">
+        <div class="card-top"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9m-9 4h4"/></svg></span><span class="badge">历史归档</span></div>
+        <h3>11 月南区全盘看板</h3>
+        <p>保留南区全盘原口径，顶部可切换查看 7–11 月。</p>
+        <span class="action">查看历史看板 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+      </a>
+    </div>
+  </section>
+  <section aria-labelledby="other-units">
+    <h2 id="other-units">其他业务单位</h2>
+    <ul class="pending">
+      <li>观澜 BU <span class="badge">待接入</span></li>
+      <li>线上 BU <span class="badge">待接入</span></li>
+    </ul>
+  </section>
+  <footer>各月看板保留当时的统计口径。</footer>
 </main>
 </body>
 </html>
